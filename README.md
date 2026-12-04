@@ -41,6 +41,63 @@ npm run once
 
 > 注意：`--once` 模式适用于 `qqbot`（HTTP）或 `onebot.mode = "forward"`，不支持 `onebot` 反向 WebSocket 模式。
 
+### 方式三：Docker 部署
+
+仓库已配置 GitHub Actions（[.github/workflows/docker.yml](.github/workflows/docker.yml)），每次推送到 `main` 分支或打 `v*.*.*` 标签都会自动运行测试并构建 `linux/amd64` 与 `linux/arm64` 多架构镜像，推送至 GitHub Container Registry（GHCR）：
+
+```text
+ghcr.io/whitebearovo/manga-notice:latest
+```
+
+> 提示：首次推送镜像到 GHCR 后，GitHub Packages 默认可能是私有（Private）状态；如需公开免登录拉取，请在 GitHub 仓库右侧 **Packages → manga-notice → Package settings** 中将可见性改为 **Public**。
+
+#### 1. 使用环境变量直接运行（无需挂载 `config.json`）
+
+```bash
+docker run -d \
+  --name manga-notice \
+  --restart unless-stopped \
+  -e TZ=Asia/Shanghai \
+  -e MANGA_API_TOKEN="你的 UPDATE_API_TOKEN" \
+  -e QQ_GROUP_ID="QQ 官方群的 group_openid" \
+  -e QQBOT_APP_ID="你的 AppID" \
+  -e QQBOT_CLIENT_SECRET="你的 ClientSecret" \
+  -v "$(pwd)/data:/data" \
+  ghcr.io/whitebearovo/manga-notice:latest
+```
+
+#### 2. 挂载 `config.json` 运行
+
+```bash
+docker run -d \
+  --name manga-notice \
+  --restart unless-stopped \
+  -v "$(pwd)/config.json:/app/config.json:ro" \
+  -v "$(pwd)/data:/data" \
+  ghcr.io/whitebearovo/manga-notice:latest
+```
+
+#### 3. 使用 Docker Compose
+
+配合仓库内的 `docker-compose.yml` 与 `.env`（或直接导出环境变量）启动：
+
+```bash
+docker compose up -d
+```
+
+#### 4. 单次检查（`--once`）
+
+```bash
+docker run --rm \
+  -e MANGA_API_TOKEN="你的 UPDATE_API_TOKEN" \
+  -e QQ_GROUP_ID="QQ 官方群的 group_openid" \
+  -e QQBOT_APP_ID="你的 AppID" \
+  -e QQBOT_CLIENT_SECRET="你的 ClientSecret" \
+  -v "$(pwd)/data:/data" \
+  ghcr.io/whitebearovo/manga-notice:latest \
+  node src/index.js --once
+```
+
 ## 从 `shijian-bot` 迁移
 
 1. 将原来 `shijian-bot` 配置里的 `manga` 与 `qqbot`（`appId`、`clientSecret`、`apiBaseUrl`）字段复制到 `manga-notice` 的 `config.json`。
@@ -92,10 +149,14 @@ npm run once
 - `MANGA_CHANNEL`（`qqbot` 或 `onebot`）
 - `MANGA_TARGET_ID` 或 `QQ_GROUP_ID`
 - `MANGA_INTERVAL_MS`
+- `MANGA_REQUEST_TIMEOUT_MS`（仅 Node.js / Docker 版）
+- `MANGA_MAX_MESSAGE_CHARS`（仅 Node.js / Docker 版）
+- `MANGA_STATE_FILE`（仅 Node.js / Docker 版，Docker 默认 `/data/manga-notifications.json`）
 - `QQBOT_OFFICIAL_ENABLED`
 - `QQBOT_APP_ID`
 - `QQBOT_CLIENT_SECRET`
 - `QQBOT_API_BASE_URL`
+- `ONEBOT_MODE` / `ONEBOT_HOST` / `ONEBOT_PATH`（仅 Node.js / Docker 版）
 - `ONEBOT_ACCESS_TOKEN` / `QQBOT_ACCESS_TOKEN`
 - `ONEBOT_FORWARD_URL` / `QQBOT_FORWARD_URL`（仅 Node.js 版）
 - `ONEBOT_PORT` / `QQBOT_PORT`

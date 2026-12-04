@@ -1,0 +1,12 @@
+.git
+.github
+node_modules
+dist
+desktop
+test
+.cache
+logs
+config.json
+*.log
+README.md
+docker-compose.yml

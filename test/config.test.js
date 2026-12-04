@@ -5,11 +5,7 @@ import os from "node:os";
 import path from "node:path";
 import { loadConfig } from "../src/config.js";
 
-async function withTempConfig(data, envOverrides, fn) {
-  const dir = await fs.mkdtemp(path.join(os.tmpdir(), "manga-config-test-"));
-  const configPath = path.join(dir, "config.json");
-  await fs.writeFile(configPath, JSON.stringify(data), "utf8");
-
+async function withEnv(envOverrides, fn) {
   const previous = new Map();
   for (const [key, value] of Object.entries(envOverrides)) {
     previous.set(key, process.env[key]);
@@ -21,7 +17,7 @@ async function withTempConfig(data, envOverrides, fn) {
   }
 
   try {
-    return await fn(dir, configPath);
+    return await fn();
   } finally {
     for (const [key, value] of previous) {
       if (value === undefined) {
@@ -31,6 +27,13 @@ async function withTempConfig(data, envOverrides, fn) {
       }
     }
   }
+}
+
+async function withTempConfig(data, envOverrides, fn) {
+  const dir = await fs.mkdtemp(path.join(os.tmpdir(), "manga-config-test-"));
+  const configPath = path.join(dir, "config.json");
+  await fs.writeFile(configPath, JSON.stringify(data), "utf8");
+  return withEnv(envOverrides, () => fn(dir, configPath));
 }
 
 test("loadConfig applies defaults and normalizes values", async () => {
@@ -94,6 +97,57 @@ test("loadConfig applies environment overrides and validates channel", async () 
     { MANGA_CHANNEL: undefined },
     (dir, configPath) => {
       assert.throws(() => loadConfig({ rootDir: dir, configPath }), /manga\.channel/);
+    },
+  );
+});
+
+test("loadConfig supports env-only startup without config.json and rejects missing explicit path", async () => {
+  const emptyDir = await fs.mkdtemp(path.join(os.tmpdir(), "manga-env-only-test-"));
+
+  await withEnv(
+    {
+      MANGA_API_TOKEN: "docker-api-token",
+      QQ_GROUP_ID: "docker-group-openid",
+      QQBOT_APP_ID: "docker-app-id",
+      QQBOT_CLIENT_SECRET: "docker-secret",
+      MANGA_STATE_FILE: "/data/manga-notifications.json",
+      ONEBOT_HOST: "0.0.0.0",
+      MANGA_MAX_MESSAGE_CHARS: "1500",
+      MANGA_REQUEST_TIMEOUT_MS: "10000",
+      MANGA_NOTICE_CONFIG: undefined,
+      QQBOT_CONFIG: undefined,
+    },
+    () => {
+      const config = loadConfig({ rootDir: emptyDir });
+      assert.equal(config.manga.apiToken, "docker-api-token");
+      assert.equal(config.manga.targetId, "docker-group-openid");
+      assert.equal(config.manga.stateFile, "/data/manga-notifications.json");
+      assert.equal(config.manga.maxMessageChars, 1500);
+      assert.equal(config.manga.requestTimeoutMs, 10000);
+      assert.equal(config.qqbot.appId, "docker-app-id");
+      assert.equal(config.qqbot.clientSecret, "docker-secret");
+      assert.equal(config.onebot.host, "0.0.0.0");
+    },
+  );
+
+  await withEnv(
+    {
+      MANGA_API_TOKEN: undefined,
+      MANGA_TARGET_ID: undefined,
+      QQ_GROUP_ID: undefined,
+      QQBOT_APP_ID: undefined,
+      MANGA_NOTIFICATIONS_ENABLED: undefined,
+      MANGA_CHANNEL: undefined,
+      MANGA_STATE_FILE: undefined,
+      MANGA_NOTICE_CONFIG: undefined,
+      QQBOT_CONFIG: undefined,
+    },
+    () => {
+      assert.throws(() => loadConfig({ rootDir: emptyDir }), /Missing/);
+      assert.throws(
+        () => loadConfig({ rootDir: emptyDir, configPath: path.join(emptyDir, "missing.json") }),
+        /Missing/,
+      );
     },
   );
 });
