@@ -1,0 +1,30 @@
+{
+  "manga": {
+    "enabled": true,
+    "apiBaseUrl": "https://yoru-manga-reader.pages.dev",
+    "apiToken": "",
+    "channel": "qqbot",
+    "targetType": "group",
+    "targetId": "",
+    "intervalMs": 180000,
+    "requestTimeoutMs": 15000,
+    "maxMessageChars": 1800,
+    "stateFile": ".cache/manga-notifications.json"
+  },
+  "qqbot": {
+    "enabled": true,
+    "appId": "",
+    "clientSecret": "",
+    "apiBaseUrl": "https://api.bot.qq.com",
+    "actionTimeoutMs": 15000
+  },
+  "onebot": {
+    "mode": "reverse",
+    "host": "127.0.0.1",
+    "port": 3002,
+    "path": "/onebot/v11/ws",
+    "accessToken": "",
+    "forwardUrl": "ws://127.0.0.1:3000/",
+    "actionTimeoutMs": 15000
+  }
+}
