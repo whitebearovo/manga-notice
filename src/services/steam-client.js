@@ -112,6 +112,11 @@ export function parseSteamXmlProfile(xml) {
   const stateMessage = extractXmlTag(text, "stateMessage");
   const privacyState = extractXmlTag(text, "privacyState").toLowerCase();
   const customURL = extractXmlTag(text, "customURL");
+  const avatarUrl =
+    extractXmlTag(text, "avatarFull") ||
+    extractXmlTag(text, "avatarMedium") ||
+    extractXmlTag(text, "avatarIcon") ||
+    "";
 
   const inGameBlock = extractXmlTag(text, "inGameInfo");
   let gameName = extractXmlTag(inGameBlock, "gameName");
@@ -142,6 +147,7 @@ export function parseSteamXmlProfile(xml) {
     personaState,
     privacyState: privacyState || "unknown",
     isPublic: privacyState === "public",
+    avatarUrl,
     playing,
     gameId: playing ? String(gameId || "") : "",
     gameName: playing ? String(gameName || (gameId ? `AppID ${gameId}` : "未知遊戲")) : "",
@@ -165,6 +171,7 @@ function normalizeWebApiPlayer(player) {
     personaState,
     privacyState: isPublic ? "public" : "private",
     isPublic,
+    avatarUrl: String(player?.avatarfull || player?.avatarmedium || player?.avatar || "").trim(),
     playing,
     gameId: playing ? gameId : "",
     gameName: playing ? gameName || `AppID ${gameId}` : "",
@@ -176,6 +183,7 @@ export class SteamClient {
     this.config = config;
     this.logger = logger;
     this.fetchImpl = fetchImpl;
+    this.gameNameCache = new Map();
   }
 
   get hasApiKey() {
@@ -375,5 +383,80 @@ export class SteamClient {
       return this.fetchPlayerSummariesWithApi(unique);
     }
     return this.fetchPlayerSummariesWithXml(unique);
+  }
+
+  async fetchLocalizedGameName(gameId, fallbackName = "") {
+    const appId = String(gameId ?? "").trim();
+    const language = String(this.config.gameLanguage ?? "").trim();
+    const fallback = String(fallbackName ?? "").trim();
+    if (!appId || !/^\d+$/.test(appId) || !language) {
+      return fallback;
+    }
+
+    const cacheKey = `${appId}:${language}`;
+    if (this.gameNameCache.has(cacheKey)) {
+      return this.gameNameCache.get(cacheKey);
+    }
+
+    const base = String(this.config.storeBaseUrl || "https://store.steampowered.com").replace(
+      /\/+$/,
+      "",
+    );
+    const url = `${base}/api/appdetails?appids=${encodeURIComponent(appId)}&l=${encodeURIComponent(language)}&filters=basic`;
+    try {
+      const response = await this.fetchImpl(url, {
+        method: "GET",
+        headers: { Accept: "application/json" },
+        signal: AbortSignal.timeout(Math.min(this.config.requestTimeoutMs || 15000, 5000)),
+      });
+      if (!response.ok) {
+        return fallback;
+      }
+      const data = await response.json();
+      const localized = String(data?.[appId]?.data?.name ?? "").trim();
+      const resolved = data?.[appId]?.success && localized ? localized : fallback;
+      if (resolved) {
+        this.gameNameCache.set(cacheKey, resolved);
+      }
+      return resolved;
+    } catch (error) {
+      this.logger?.debug?.("Failed to fetch localized Steam game name", {
+        appId,
+        language,
+        message: error.message,
+      });
+      return fallback;
+    }
+  }
+
+  async fetchAvatarDataUri(avatarUrl) {
+    const target = String(avatarUrl ?? "").trim();
+    if (!target || !/^https?:\/\//i.test(target)) {
+      return null;
+    }
+    try {
+      const response = await this.fetchImpl(target, {
+        method: "GET",
+        signal: AbortSignal.timeout(Math.min(this.config.requestTimeoutMs || 15000, 6000)),
+      });
+      if (!response.ok) {
+        return null;
+      }
+      const rawType = String(response.headers?.get?.("content-type") ?? "").toLowerCase();
+      let mime = "image/jpeg";
+      if (rawType.includes("png")) {
+        mime = "image/png";
+      } else if (rawType.includes("webp")) {
+        mime = "image/webp";
+      }
+      const buffer = Buffer.from(await response.arrayBuffer());
+      if (buffer.length === 0) {
+        return null;
+      }
+      return `data:${mime};base64,${buffer.toString("base64")}`;
+    } catch (error) {
+      this.logger?.debug?.("Failed to fetch Steam avatar", { message: error.message });
+      return null;
+    }
   }
 }

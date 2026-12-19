@@ -86,6 +86,7 @@ export function normalizeQQBotEvent(eventType, data, selfId) {
     raw_event_type: eventType,
     message_id: stableString(data.id),
     user_id: stableString(userId),
+    sender_name: stableString(author.username ?? author.nick),
     ...(isGroup ? { group_id: stableString(groupId) } : {}),
     message,
     message_scene: data.message_scene ?? null,
@@ -508,20 +509,75 @@ export class QQBotClient extends EventEmitter {
     payload.msg_seq = nextSequence;
   }
 
+  async uploadImageBase64(targetType, targetId, fileReference, fileName = "steam-card.png") {
+    const raw = stableString(fileReference).trim();
+    if (!raw) {
+      throw new Error("Official QQ image segment is missing its file data");
+    }
+    const base64 = raw.startsWith("base64://") ? raw.slice("base64://".length) : raw;
+    const scope = targetType === "group" ? "groups" : "users";
+    const uploaded = await this.request(
+      "POST",
+      `/v2/${scope}/${encodeURIComponent(targetId)}/files`,
+      {
+        file_type: 1,
+        file_name: stableString(fileName || "steam-card.png"),
+        file_data: base64,
+        srv_send_msg: false,
+      },
+      { timeoutMs: Math.max(30000, this.config.actionTimeoutMs) },
+    );
+    if (!uploaded.file_info) {
+      throw new Error("QQ official image upload did not return file_info");
+    }
+    return uploaded.file_info;
+  }
+
   async sendOfficialMessage(targetType, targetId, message, options = {}) {
     const content = extractText(message);
-    if (!content) {
+    const images = Array.isArray(message)
+      ? message.filter((segment) => segment && segment.type === "image")
+      : message && typeof message === "object" && message.type === "image"
+        ? [message]
+        : [];
+    if (!content && images.length === 0) {
       return {};
     }
-    const payload = { msg_type: 0, content };
+
     const replyTo = stableString(options.replyTo ?? options.messageId);
-    this.applyPassiveReply(payload, replyTo);
     const scope = targetType === "group" ? "groups" : "users";
-    return this.request(
-      "POST",
-      `/v2/${scope}/${encodeURIComponent(targetId)}/messages`,
-      payload,
-    );
+    let lastResult = {};
+
+    if (content) {
+      const payload = { msg_type: 0, content };
+      this.applyPassiveReply(payload, replyTo);
+      lastResult = await this.request(
+        "POST",
+        `/v2/${scope}/${encodeURIComponent(targetId)}/messages`,
+        payload,
+      );
+    }
+
+    for (const image of images) {
+      const fileInfo = await this.uploadImageBase64(
+        targetType,
+        targetId,
+        image.data?.file,
+        image.data?.name || image.data?.file_name || "steam-card.png",
+      );
+      const payload = {
+        msg_type: 7,
+        media: { file_info: fileInfo },
+      };
+      this.applyPassiveReply(payload, replyTo);
+      lastResult = await this.request(
+        "POST",
+        `/v2/${scope}/${encodeURIComponent(targetId)}/messages`,
+        payload,
+      );
+    }
+
+    return lastResult;
   }
 
   async sendGroupMessage(groupId, message, options = {}) {

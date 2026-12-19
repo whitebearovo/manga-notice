@@ -252,3 +252,44 @@ test("QQBotClient supports optional Gateway WebSocket and passive replies", asyn
   assert.equal(bodies[1].body.msg_id, "incoming-2");
   assert.equal(bodies[1].body.msg_seq, 1);
 });
+
+test("QQBotClient uploads base64 images and sends msg_type 7 media messages", async () => {
+  const requests = [];
+  const client = new QQBotClient({
+    config: qqConfig(),
+    logger: captureLogger(),
+    fetchImpl: async (url, options) => {
+      requests.push({ url, body: options?.body ? JSON.parse(options.body) : null });
+      if (url.endsWith("/app/getAppAccessToken")) {
+        return jsonResponse({ access_token: "token-img", expires_in: 7200 });
+      }
+      if (url.endsWith("/v2/groups/g-1/files")) {
+        return jsonResponse({ file_info: "file-info-123" });
+      }
+      return jsonResponse({ id: "media-msg-1" });
+    },
+  });
+
+  await client.sendGroupMessage(
+    "g-1",
+    [{ type: "image", data: { file: "base64://UE5H", name: "steam-card.png" } }],
+    { replyTo: "msg-orig" },
+  );
+
+  const upload = requests.find((r) => r.url.endsWith("/v2/groups/g-1/files"));
+  const send = requests.find((r) => r.url.endsWith("/v2/groups/g-1/messages"));
+  assert.ok(upload);
+  assert.deepEqual(upload.body, {
+    file_type: 1,
+    file_name: "steam-card.png",
+    file_data: "UE5H",
+    srv_send_msg: false,
+  });
+  assert.ok(send);
+  assert.deepEqual(send.body, {
+    msg_type: 7,
+    media: { file_info: "file-info-123" },
+    msg_id: "msg-orig",
+    msg_seq: 1,
+  });
+});

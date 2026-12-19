@@ -2,7 +2,8 @@ FROM node:22-alpine
 
 WORKDIR /app
 
-RUN apk add --no-cache su-exec
+RUN apk add --no-cache su-exec rsvg-convert fontconfig font-noto-cjk \
+    && fc-cache -f
 
 COPY package.json package-lock.json ./
 RUN npm ci --omit=dev

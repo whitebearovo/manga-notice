@@ -109,13 +109,18 @@ docker run --rm \
 
 | 指令 | 說明 |
 | --- | --- |
-| `/steam` 或 `/steam status` | 即時查詢目前聊天已綁定帳號的遊玩狀態 |
-| `/steam add <帳號/連結> [備註]` | 新增監控帳號（支援 SteamID64、好友代碼、自訂 ID 或個人主頁連結） |
-| `/steam del <SteamID/備註/序號>` | 從目前聊天移除監控帳號 |
+| `/steam` 或 `/steam status` | 即時查詢目前聊天已綁定帳號的遊玩狀態（預設回傳 Steam 深色狀態圖卡） |
+| `/steam add <帳號/連結> [群暱稱]` | 新增並綁定監控帳號（支援 SteamID64、好友代碼、自訂 ID 或個人主頁連結） |
+| `/steam name [序號/SteamID] <群暱稱>` | 設定或更新卡片上顯示的群暱稱 |
+| `/steam del [SteamID/備註/序號]` | 從目前聊天移除監控帳號（省略參數則解綁自己綁定的帳號） |
 | `/steam list` | 列出目前聊天已監控的 Steam 帳號 |
 | `/steam check` | 立即手動觸發一次狀態檢查與播報 |
 | `/steam help` | 顯示 Steam 指令說明 |
 | `/ping` | 檢查機器人是否線上 |
+
+> **群暱稱與圖片卡片說明**：
+> - 狀態異動與 `/steam` 查詢預設會透過 Docker 內建的 `rsvg-convert` 與 Noto CJK 字型渲染成深色 Steam 風格圖片卡片，並透過 Steam Store API 自動取得中文遊戲名稱；若圖片渲染或上傳失敗會自動退回純文字發送。
+> - OneBot 渠道會自動抓取 `sender.card` 群暱稱；**QQ 官方 Bot API v2 事件本身不含群暱稱**，因此在 QQ 官方群中可在綁定時加上 `/steam add <帳號> 群暱稱`，或之後用 `/steam name 群暱稱` 設定。
 
 > **Gateway WebSocket 提醒**：啟用 Steam 與指令功能時（`steam.enabled: true` 且 `commands.enabled: true`），`manga-notice` 會連線 QQ 官方 Gateway WebSocket 接收指令。若你同時在執行 `shijian-bot` 且兩者共用同一個 QQ Bot `appId`，會發生 WebSocket 互踢；請停用其中一邊的 Gateway（例如在 `manga-notice` 設定 `qqbot.gatewayEnabled: false`，改用 `config.json` 的 `steam.accounts` 或 `STEAM_ACCOUNTS` 配置帳號）。
 
@@ -214,7 +219,9 @@ docker run --rm \
 - `COMMANDS_ENABLED` / `COMMANDS_PREFIX` / `COMMANDS_ALLOW_PRIVATE` / `COMMANDS_ALLOW_GROUP` / `COMMANDS_REQUIRE_MENTION`
 - `STEAM_ENABLED`
 - `STEAM_API_KEY`（選填，未填自動降級 `?xml=1`）
-- `STEAM_API_BASE_URL` / `STEAM_COMMUNITY_BASE_URL`
+- `STEAM_API_BASE_URL` / `STEAM_COMMUNITY_BASE_URL` / `STEAM_STORE_BASE_URL`
+- `STEAM_GAME_LANGUAGE`（預設 `schinese`，用於查詢中文遊戲名）
+- `STEAM_CARD_ENABLED`（預設 `true`，設為 `false` 改為純文字通知）
 - `STEAM_INTERVAL_MS`（預設 `60000`，最低 `15000`）
 - `STEAM_REQUEST_TIMEOUT_MS`（預設 `15000`）
 - `STEAM_STATE_FILE`（Docker 預設 `/data/steam-monitor.json`）

@@ -182,3 +182,64 @@ test("SteamClient falls back to public XML when apiKey is empty", async () => {
   assert.equal(summaries.get("76561198000000001").gameName, "Hades II");
   assert.ok(urls.every((u) => u.endsWith("?xml=1")));
 });
+
+test("SteamClient extracts avatarUrl, caches localized game names, and fetches avatar data URIs", async () => {
+  let storeCalls = 0;
+  const client = new SteamClient({
+    config: {
+      apiKey: "test-key",
+      apiBaseUrl: "https://api.steam.test",
+      communityBaseUrl: "https://comm.steam.test",
+      storeBaseUrl: "https://store.steam.test",
+      gameLanguage: "schinese",
+      requestTimeoutMs: 2000,
+    },
+    logger: captureLogger(),
+    fetchImpl: async (url) => {
+      const target = String(url);
+      if (target.includes("GetPlayerSummaries")) {
+        return jsonResponse({
+          response: {
+            players: [
+              {
+                steamid: "76561198000000001",
+                personaname: "Alice",
+                personastate: 1,
+                communityvisibilitystate: 3,
+                avatarfull: "https://cdn.steam.test/avatar.png",
+                gameid: "359550",
+                gameextrainfo: "Tom Clancy's Rainbow Six Siege",
+              },
+            ],
+          },
+        });
+      }
+      if (target.includes("/api/appdetails")) {
+        storeCalls += 1;
+        return jsonResponse({
+          359550: { success: true, data: { name: "彩虹六号：围攻" } },
+        });
+      }
+      if (target.includes("avatar.png")) {
+        return new Response(Uint8Array.from([137, 80, 78, 71]), {
+          status: 200,
+          headers: { "Content-Type": "image/png" },
+        });
+      }
+      return jsonResponse({}, 404);
+    },
+  });
+
+  const summaries = await client.fetchPlayerSummaries(["76561198000000001"]);
+  const player = summaries.get("76561198000000001");
+  assert.equal(player.avatarUrl, "https://cdn.steam.test/avatar.png");
+
+  const localized1 = await client.fetchLocalizedGameName("359550", player.gameName);
+  const localized2 = await client.fetchLocalizedGameName("359550", player.gameName);
+  assert.equal(localized1, "彩虹六号：围攻");
+  assert.equal(localized2, "彩虹六号：围攻");
+  assert.equal(storeCalls, 1);
+
+  const dataUri = await client.fetchAvatarDataUri(player.avatarUrl);
+  assert.match(dataUri, /^data:image\/png;base64,/);
+});

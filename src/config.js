@@ -48,6 +48,9 @@ const defaults = {
     apiKey: "",
     apiBaseUrl: "https://api.steampowered.com",
     communityBaseUrl: "https://steamcommunity.com",
+    storeBaseUrl: "https://store.steampowered.com",
+    gameLanguage: "schinese",
+    cardEnabled: true,
     intervalMs: 60000,
     requestTimeoutMs: 15000,
     stateFile: ".cache/steam-monitor.json",
@@ -250,6 +253,15 @@ export function loadConfig({ rootDir = process.cwd(), configPath } = {}) {
   if (process.env.STEAM_COMMUNITY_BASE_URL) {
     config.steam.communityBaseUrl = process.env.STEAM_COMMUNITY_BASE_URL;
   }
+  if (process.env.STEAM_STORE_BASE_URL) {
+    config.steam.storeBaseUrl = process.env.STEAM_STORE_BASE_URL;
+  }
+  if (process.env.STEAM_GAME_LANGUAGE) {
+    config.steam.gameLanguage = process.env.STEAM_GAME_LANGUAGE;
+  }
+  if (process.env.STEAM_CARD_ENABLED !== undefined) {
+    config.steam.cardEnabled = parseBool(process.env.STEAM_CARD_ENABLED);
+  }
   if (process.env.STEAM_INTERVAL_MS !== undefined) {
     config.steam.intervalMs = parseNumber(process.env.STEAM_INTERVAL_MS, config.steam.intervalMs);
   }
@@ -349,6 +361,11 @@ export function loadConfig({ rootDir = process.cwd(), configPath } = {}) {
   config.steam.communityBaseUrl = String(
     config.steam.communityBaseUrl || defaults.steam.communityBaseUrl,
   ).replace(/\/+$/, "");
+  config.steam.storeBaseUrl = String(
+    config.steam.storeBaseUrl || defaults.steam.storeBaseUrl,
+  ).replace(/\/+$/, "");
+  config.steam.gameLanguage = String(config.steam.gameLanguage || "schinese").trim();
+  config.steam.cardEnabled = config.steam.cardEnabled !== false;
   config.steam.intervalMs = Math.max(15000, parseNumber(config.steam.intervalMs, 60000));
   config.steam.requestTimeoutMs = Math.max(
     1000,
