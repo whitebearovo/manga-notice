@@ -206,7 +206,7 @@ export class CommandRouter {
     const sub = String(args[0] ?? "status").toLowerCase();
     const target = eventTarget(event);
     const userId = String(event.user_id ?? "").trim();
-    const senderNickname = getSenderNickname(event);
+    let senderNickname = getSenderNickname(event);
 
     if (sub === "help" || sub === "帮助" || sub === "幫助") {
       await this.reply(event, formatSteamHelp(prefix));
@@ -220,6 +220,12 @@ export class CommandRouter {
         return;
       }
       const alias = args.slice(2).join(" ").trim();
+      if (!alias && !senderNickname && event.message_type === "group") {
+        const client = this.clients[String(event.channel || "qqbot").toLowerCase()];
+        if (typeof client?.getGroupMemberName === "function") {
+          senderNickname = await client.getGroupMemberName(event.group_id, event.user_id);
+        }
+      }
       const { account, summary, alreadyMonitored, isPublic, hasNickname } =
         await this.steamMonitor.addAccount(rawInput, {
           alias,

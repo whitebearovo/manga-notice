@@ -377,6 +377,28 @@ export class OneBotClient extends EventEmitter {
     );
   }
 
+  async getGroupMemberName(groupId, userId, { selfId = null } = {}) {
+    if (!groupId || !userId) {
+      return "";
+    }
+    try {
+      const data = await this.sendAction(
+        "get_group_member_info",
+        {
+          group_id: normalizeId(groupId),
+          user_id: normalizeId(userId),
+        },
+        { selfId },
+      );
+      return String(data?.card || data?.nickname || "").trim();
+    } catch (error) {
+      this.logger.debug("Unable to fetch OneBot group member info", {
+        message: error.message,
+      });
+      return "";
+    }
+  }
+
   health() {
     return {
       ok: true,

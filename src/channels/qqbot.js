@@ -86,7 +86,9 @@ export function normalizeQQBotEvent(eventType, data, selfId) {
     raw_event_type: eventType,
     message_id: stableString(data.id),
     user_id: stableString(userId),
-    sender_name: stableString(author.username ?? author.nick),
+    sender_name: stableString(
+      author.member_nickname ?? data.member?.nick ?? author.nick ?? author.username,
+    ),
     ...(isGroup ? { group_id: stableString(groupId) } : {}),
     message,
     message_scene: data.message_scene ?? null,
@@ -582,6 +584,26 @@ export class QQBotClient extends EventEmitter {
 
   async sendGroupMessage(groupId, message, options = {}) {
     return this.sendOfficialMessage("group", groupId, message, options);
+  }
+
+  async getGroupMemberName(groupId, userId) {
+    if (!groupId || !userId) {
+      return "";
+    }
+    try {
+      const data = await this.request(
+        "GET",
+        `/v2/groups/${encodeURIComponent(groupId)}/members/${encodeURIComponent(userId)}`,
+      );
+      return stableString(data.member_nickname || data.nick || data.username).trim();
+    } catch (error) {
+      this.logger.debug("Unable to fetch QQ official group member info", {
+        code: error.code,
+        status: error.status,
+        message: error.message,
+      });
+      return "";
+    }
   }
 
   async sendPrivateMessage(userId, message, options = {}) {

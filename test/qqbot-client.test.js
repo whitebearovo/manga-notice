@@ -187,12 +187,17 @@ test("normalizeQQBotEvent strips mentions and handles C2C and group events", () 
       id: "m2",
       content: "<@!bot-openid> /steam list",
       group_openid: "g1",
-      author: { member_openid: "u2" },
+      author: {
+        member_openid: "u2",
+        username: "全局昵称",
+        member_nickname: "群名片昵称",
+      },
     },
     "bot-openid",
   );
   assert.equal(grp.message_type, "group");
   assert.equal(grp.group_id, "g1");
+  assert.equal(grp.sender_name, "群名片昵称");
   assert.equal(grp.message[0].type, "at");
   assert.equal(grp.message[1].data.text, "/steam list");
 });
@@ -292,4 +297,26 @@ test("QQBotClient uploads base64 images and sends msg_type 7 media messages", as
     msg_id: "msg-orig",
     msg_seq: 1,
   });
+});
+
+test("QQBotClient.getGroupMemberName queries member endpoint and returns empty string on permission error", async () => {
+  const client = new QQBotClient({
+    config: qqConfig(),
+    logger: captureLogger(),
+    fetchImpl: async (url) => {
+      if (url.endsWith("/app/getAppAccessToken")) {
+        return jsonResponse({ access_token: "token-member", expires_in: 7200 });
+      }
+      if (url.endsWith("/v2/groups/g-1/members/u-1")) {
+        return jsonResponse({ member_openid: "u-1", username: "小明", member_nickname: "群昵称小明" });
+      }
+      if (url.endsWith("/v2/groups/g-1/members/u-denied")) {
+        return jsonResponse({ err_code: 11253, message: "no permission" }, 403);
+      }
+      return jsonResponse({}, 404);
+    },
+  });
+
+  assert.equal(await client.getGroupMemberName("g-1", "u-1"), "群昵称小明");
+  assert.equal(await client.getGroupMemberName("g-1", "u-denied"), "");
 });

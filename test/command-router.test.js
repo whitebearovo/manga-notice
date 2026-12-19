@@ -97,6 +97,9 @@ function makeRouter(overrides = {}) {
     async sendPrivateMessage(id, message, options) {
       replies.push({ type: "private", id, message, text: message[0]?.data?.text ?? "", options });
     },
+    ...(overrides.getGroupMemberName
+      ? { getGroupMemberName: overrides.getGroupMemberName }
+      : {}),
   };
 
   const router = new CommandRouter({
@@ -192,6 +195,21 @@ test("CommandRouter captures OneBot sender.card nickname automatically", async (
     }),
   );
   assert.match(replies.at(-1).text, /群名片小红（Alice）/);
+  assert.doesNotMatch(replies.at(-1).text, /\/steam name/);
+});
+
+test("CommandRouter calls client.getGroupMemberName on QQ Official Bot when sender_name is absent", async () => {
+  const lookups = [];
+  const { router, replies } = makeRouter({
+    getGroupMemberName: async (groupId, userId) => {
+      lookups.push({ groupId, userId });
+      return "API获取的群昵称";
+    },
+  });
+
+  await router.handleEvent(groupEvent("/steam add 76561198000000001", "qq-api-1"));
+  assert.deepEqual(lookups, [{ groupId: "group-1", userId: "user-1" }]);
+  assert.match(replies.at(-1).text, /API获取的群昵称（Alice）/);
   assert.doesNotMatch(replies.at(-1).text, /\/steam name/);
 });
 
