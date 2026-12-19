@@ -127,10 +127,16 @@ export class MangaNotificationMonitor {
       await this.runCycle();
       return true;
     } catch (error) {
+      const causeDetail =
+        error.cause?.cause?.code ||
+        error.cause?.cause?.message ||
+        error.cause?.code ||
+        error.cause?.message;
       this.logger.warn("Manga notification check failed", {
         status: error instanceof MangaApiError ? error.status : undefined,
         code: error instanceof MangaApiError ? error.code : undefined,
         message: error.message,
+        ...(causeDetail ? { cause: causeDetail } : {}),
       });
       return false;
     } finally {

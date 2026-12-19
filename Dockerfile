@@ -19,6 +19,7 @@ RUN sed -i 's/\r$//' /usr/local/bin/docker-entrypoint.sh \
 
 ENV NODE_ENV=production \
     MANGA_STATE_FILE=/data/manga-notifications.json \
+    STEAM_STATE_FILE=/data/steam-monitor.json \
     ONEBOT_HOST=0.0.0.0
 
 EXPOSE 3002

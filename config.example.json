@@ -13,12 +13,17 @@
   },
   "qqbot": {
     "enabled": true,
+    "gatewayEnabled": null,
     "appId": "",
     "clientSecret": "",
+    "intents": 33554432,
+    "shardIndex": 0,
+    "shardCount": 1,
     "apiBaseUrl": "https://api.bot.qq.com",
     "actionTimeoutMs": 15000
   },
   "onebot": {
+    "enabled": null,
     "mode": "reverse",
     "host": "127.0.0.1",
     "port": 3002,
@@ -26,5 +31,27 @@
     "accessToken": "",
     "forwardUrl": "ws://127.0.0.1:3000/",
     "actionTimeoutMs": 15000
+  },
+  "commands": {
+    "enabled": true,
+    "prefix": "/",
+    "cooldownMs": 2000,
+    "allowPrivate": true,
+    "allowGroup": true,
+    "requireMentionInGroup": false
+  },
+  "steam": {
+    "enabled": true,
+    "apiKey": "",
+    "apiBaseUrl": "https://api.steampowered.com",
+    "communityBaseUrl": "https://steamcommunity.com",
+    "intervalMs": 60000,
+    "requestTimeoutMs": 15000,
+    "stateFile": ".cache/steam-monitor.json",
+    "notifyStart": true,
+    "notifySwitch": true,
+    "notifyStop": true,
+    "targets": [],
+    "accounts": []
   }
 }

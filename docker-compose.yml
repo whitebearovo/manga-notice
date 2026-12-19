@@ -5,17 +5,24 @@ services:
     restart: unless-stopped
     environment:
       TZ: Asia/Shanghai
-      MANGA_API_BASE_URL: https://yoru-manga-reader.pages.dev
-      MANGA_API_TOKEN: ${MANGA_API_TOKEN}
-      MANGA_CHANNEL: ${MANGA_CHANNEL:-qqbot}
-      QQ_GROUP_ID: ${QQ_GROUP_ID}
-      MANGA_INTERVAL_MS: ${MANGA_INTERVAL_MS:-180000}
-      QQBOT_APP_ID: ${QQBOT_APP_ID}
-      QQBOT_CLIENT_SECRET: ${QQBOT_CLIENT_SECRET}
+      # 若使用环境变量方式配置，可取消下面注释填写（会覆盖 config.json 中同名字段）：
+      # MANGA_API_BASE_URL: https://yoru-manga-reader.pages.dev
+      # MANGA_API_TOKEN: ${MANGA_API_TOKEN}
+      # MANGA_CHANNEL: qqbot
+      # QQ_GROUP_ID: ${QQ_GROUP_ID}
+      # MANGA_INTERVAL_MS: 180000
+      # MANGA_REQUEST_TIMEOUT_MS: 15000
+      # QQBOT_APP_ID: ${QQBOT_APP_ID}
+      # QQBOT_CLIENT_SECRET: ${QQBOT_CLIENT_SECRET}
+      # STEAM_ENABLED: "true"
+      # STEAM_API_KEY: ${STEAM_API_KEY}
+      # STEAM_INTERVAL_MS: 60000
+      # STEAM_ACCOUNTS: ""
+      # QQBOT_GATEWAY_ENABLED: "true"
     volumes:
       - ./data:/data
-      # 若想改用挂载 config.json 的方式，可取消下一行注释（并将配置文件放到当前目录）：
-      # - ./config.json:/app/config.json:ro
-    # 若使用 OneBot 反向 WebSocket（MANGA_CHANNEL=onebot），取消下面两行注释以暴露端口：
+      # 默认推荐挂载 config.json（若完全使用上方环境变量，可注释掉此行）：
+      - ./config.json:/app/config.json:ro
+    # 若使用 OneBot 反向 WebSocket（manga.channel=onebot），取消下面两行注释以暴露端口：
     # ports:
     #   - "3002:3002"

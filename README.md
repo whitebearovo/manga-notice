@@ -9,8 +9,9 @@
 
 ## 架构特性
 
-- **QQ 官方渠道免 WebSocket 冲突**：默认 `qqbot` 渠道仅使用 QQ 官方 HTTP API（`/app/getAppAccessToken` 与 `/v2/groups/{group_openid}/messages`），**不连接 Gateway WebSocket**。即使与 `shijian-bot` 共用同一个 `appId` 与 `clientSecret`，也不会互相踢掉 WebSocket 会话。
-- **可选 OneBot v11 渠道**：仅当 `manga.channel` 设为 `"onebot"` 时才启动 OneBot WebSocket 服务（默认端口 `3002`，避免与 `shijian-bot` 的 `3001` 冲突）。
+- **QQ 官方渠道自动切换模式**：仅启用漫画提醒時預設為純 HTTP API（不佔用 Gateway WebSocket）；啟用 Steam 監控與聊天指令時會自動連線 QQ 官方 Gateway WebSocket 接收指令（亦可透過 `qqbot.gatewayEnabled` 手動開關）。
+- **Steam 遊戲狀態監控**：支援 SteamID64、好友代碼、自訂 ID 或個人主頁連結，提供 QQ 指令新增/刪除/查詢，狀態變化（開始遊玩、切換遊戲、結束遊玩並附遊玩時長）自動播報。支援 Steam Web API Key 批次查詢，未填寫 Key 時自動降級使用 Steam 公開頁面（`?xml=1`）。
+- **可选 OneBot v11 渠道**：當 `manga.channel` 设为 `"onebot"`、`onebot.enabled` 為 `true` 或 `steam.targets` 包含 `"onebot"` 時啟動 OneBot WebSocket 服务（默认端口 `3002`，避免与 `shijian-bot` 的 `3001` 冲突）。
 - **断点续传与防重发**：收到新章节后先持久化到 `stateFile`（`sending` → `pending-ack`），全部分段发送成功后再调用 ACK；发送失败不 ACK，ACK 失败只重试 ACK，不会重复发送消息。
 
 ## 快速开始
@@ -98,6 +99,31 @@ docker run --rm \
   node src/index.js --once
 ```
 
+## Steam 遊戲狀態監控（Node.js / Docker 版）
+
+啟用後機器人會自動透過 QQ 指令管理監控清單，並定時輪詢播報**開始遊玩**、**切換遊戲**與**結束遊玩（附本次遊玩時長）**。
+
+> 注意：請確認被監控的 Steam 帳號在 **Steam 隱私設定** 中將「個人檔案」與「遊戲詳細資訊」設為 **公開**，否則無法讀取正在遊玩的遊戲。
+
+### QQ 指令列表
+
+| 指令 | 說明 |
+| --- | --- |
+| `/steam` 或 `/steam status` | 即時查詢目前聊天已綁定帳號的遊玩狀態 |
+| `/steam add <帳號/連結> [備註]` | 新增監控帳號（支援 SteamID64、好友代碼、自訂 ID 或個人主頁連結） |
+| `/steam del <SteamID/備註/序號>` | 從目前聊天移除監控帳號 |
+| `/steam list` | 列出目前聊天已監控的 Steam 帳號 |
+| `/steam check` | 立即手動觸發一次狀態檢查與播報 |
+| `/steam help` | 顯示 Steam 指令說明 |
+| `/ping` | 檢查機器人是否線上 |
+
+> **Gateway WebSocket 提醒**：啟用 Steam 與指令功能時（`steam.enabled: true` 且 `commands.enabled: true`），`manga-notice` 會連線 QQ 官方 Gateway WebSocket 接收指令。若你同時在執行 `shijian-bot` 且兩者共用同一個 QQ Bot `appId`，會發生 WebSocket 互踢；請停用其中一邊的 Gateway（例如在 `manga-notice` 設定 `qqbot.gatewayEnabled: false`，改用 `config.json` 的 `steam.accounts` 或 `STEAM_ACCOUNTS` 配置帳號）。
+
+### 查詢模式
+
+- **填寫 `steam.apiKey` / `STEAM_API_KEY`**（推薦）：使用 Steam 官方 Web API 批次查詢，穩定且配額高。
+- **未填寫 API Key**：自動降級使用 Steam 公開 XML 頁面（`?xml=1`），免申請 Key 即可運作，但受公開頁面速率限制。
+
 ## 从 `shijian-bot` 迁移
 
 1. 将原来 `shijian-bot` 配置里的 `manga` 与 `qqbot`（`appId`、`clientSecret`、`apiBaseUrl`）字段复制到 `manga-notice` 的 `config.json`。
@@ -122,12 +148,17 @@ docker run --rm \
   },
   "qqbot": {
     "enabled": true,
+    "gatewayEnabled": null,
     "appId": "你的 AppID",
     "clientSecret": "你的 ClientSecret",
+    "intents": 33554432,
+    "shardIndex": 0,
+    "shardCount": 1,
     "apiBaseUrl": "https://api.bot.qq.com",
     "actionTimeoutMs": 15000
   },
   "onebot": {
+    "enabled": null,
     "mode": "reverse",
     "host": "127.0.0.1",
     "port": 3002,
@@ -135,6 +166,28 @@ docker run --rm \
     "accessToken": "",
     "forwardUrl": "ws://127.0.0.1:3000/",
     "actionTimeoutMs": 15000
+  },
+  "commands": {
+    "enabled": true,
+    "prefix": "/",
+    "cooldownMs": 2000,
+    "allowPrivate": true,
+    "allowGroup": true,
+    "requireMentionInGroup": false
+  },
+  "steam": {
+    "enabled": true,
+    "apiKey": "",
+    "apiBaseUrl": "https://api.steampowered.com",
+    "communityBaseUrl": "https://steamcommunity.com",
+    "intervalMs": 60000,
+    "requestTimeoutMs": 15000,
+    "stateFile": ".cache/steam-monitor.json",
+    "notifyStart": true,
+    "notifySwitch": true,
+    "notifyStop": true,
+    "targets": [],
+    "accounts": []
   }
 }
 ```
@@ -153,9 +206,19 @@ docker run --rm \
 - `MANGA_MAX_MESSAGE_CHARS`（仅 Node.js / Docker 版）
 - `MANGA_STATE_FILE`（仅 Node.js / Docker 版，Docker 默认 `/data/manga-notifications.json`）
 - `QQBOT_OFFICIAL_ENABLED`
+- `QQBOT_GATEWAY_ENABLED`（`true`/`false`，預設自動判斷）
+- `QQBOT_INTENTS`
 - `QQBOT_APP_ID`
 - `QQBOT_CLIENT_SECRET`
 - `QQBOT_API_BASE_URL`
+- `COMMANDS_ENABLED` / `COMMANDS_PREFIX` / `COMMANDS_ALLOW_PRIVATE` / `COMMANDS_ALLOW_GROUP` / `COMMANDS_REQUIRE_MENTION`
+- `STEAM_ENABLED`
+- `STEAM_API_KEY`（選填，未填自動降級 `?xml=1`）
+- `STEAM_API_BASE_URL` / `STEAM_COMMUNITY_BASE_URL`
+- `STEAM_INTERVAL_MS`（預設 `60000`，最低 `15000`）
+- `STEAM_REQUEST_TIMEOUT_MS`（預設 `15000`）
+- `STEAM_STATE_FILE`（Docker 預設 `/data/steam-monitor.json`）
+- `STEAM_ACCOUNTS`（逗號分隔，支援 `76561198000000000:備註,自訂ID`）
 - `ONEBOT_MODE` / `ONEBOT_HOST` / `ONEBOT_PATH`（仅 Node.js / Docker 版）
 - `ONEBOT_ACCESS_TOKEN` / `QQBOT_ACCESS_TOKEN`
 - `ONEBOT_FORWARD_URL` / `QQBOT_FORWARD_URL`（仅 Node.js 版）

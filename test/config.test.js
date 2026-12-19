@@ -141,6 +141,10 @@ test("loadConfig supports env-only startup without config.json and rejects missi
       MANGA_STATE_FILE: undefined,
       MANGA_NOTICE_CONFIG: undefined,
       QQBOT_CONFIG: undefined,
+      STEAM_ENABLED: undefined,
+      STEAM_API_KEY: undefined,
+      STEAM_ACCOUNTS: undefined,
+      STEAM_STATE_FILE: undefined,
     },
     () => {
       assert.throws(() => loadConfig({ rootDir: emptyDir }), /Missing/);
@@ -148,6 +152,36 @@ test("loadConfig supports env-only startup without config.json and rejects missi
         () => loadConfig({ rootDir: emptyDir, configPath: path.join(emptyDir, "missing.json") }),
         /Missing/,
       );
+    },
+  );
+});
+
+test("loadConfig parses Steam env overrides and ignores empty numeric strings", async () => {
+  await withTempConfig(
+    { manga: { requestTimeoutMs: 15000 } },
+    {
+      MANGA_REQUEST_TIMEOUT_MS: "",
+      MANGA_INTERVAL_MS: "",
+      STEAM_ENABLED: "true",
+      STEAM_API_KEY: "steam-test-key",
+      STEAM_INTERVAL_MS: "45000",
+      STEAM_ACCOUNTS: "76561198000000001:小A,gabelogannewell",
+      QQBOT_GATEWAY_ENABLED: "true",
+      COMMANDS_PREFIX: "!",
+    },
+    (dir, configPath) => {
+      const config = loadConfig({ rootDir: dir, configPath });
+      assert.equal(config.manga.requestTimeoutMs, 15000);
+      assert.equal(config.manga.intervalMs, 180000);
+      assert.equal(config.steam.enabled, true);
+      assert.equal(config.steam.apiKey, "steam-test-key");
+      assert.equal(config.steam.intervalMs, 45000);
+      assert.deepEqual(config.steam.accounts, [
+        { input: "76561198000000001", alias: "小A" },
+        "gabelogannewell",
+      ]);
+      assert.equal(config.qqbot.gatewayEnabled, true);
+      assert.equal(config.commands.prefix, "!");
     },
   );
 });
